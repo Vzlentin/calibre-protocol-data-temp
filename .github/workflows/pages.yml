@@ -1,0 +1,41 @@
+name: Publish temporary protocol origin
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialize immutable release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p site/vn2 site/m5
+          gh release download staging-v1 --dir site/vn2 --pattern 'week_*.csv'
+          gh release download staging-v1 --dir site/m5 --pattern 'calendar.csv'
+          gh release download staging-v1 --dir site/m5 --pattern 'sales_train_evaluation.csv'
+          cp README.md site/index.md
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
